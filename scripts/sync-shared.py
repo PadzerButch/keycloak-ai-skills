@@ -9,8 +9,7 @@ CONSUMERS = {
     "evidence.md": ("triage-bug", "triage-cve", "review-pr", "fix-issue", "backport-pr", "implement-feature", "diagnose-ci", "address-review", "migrate-test"),
     "security-handling.md": ("triage-bug", "triage-cve", "review-pr", "fix-issue", "backport-pr", "implement-feature", "diagnose-ci", "address-review"),
     "duplicate-search.md": ("triage-bug", "triage-cve"),
-    "ripwire.md": ("triage-bug", "triage-cve", "review-pr", "fix-issue", "implement-feature", "diagnose-ci", "address-review"),
-    "ripwire.md": ("triage-bug", "triage-cve", "review-pr", "fix-issue", "migrate-test"),
+    "ripwire.md": ("triage-bug", "triage-cve", "review-pr", "fix-issue", "implement-feature", "diagnose-ci", "address-review", "migrate-test"),
 }
 
 
