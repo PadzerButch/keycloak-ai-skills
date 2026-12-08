@@ -9,12 +9,12 @@ Source-checked against Keycloak revision `46cc4b37a7adea2df471d839a51f2ec10e6d4f
 At this revision, `OAuthClientSupplier.getValue()` obtains the managed realm, browser, and `TestApp`, applies a `ClientConfig`, adds the callback redirect URI, creates a client, and configures the OAuth helper with its ID, secret, realm, and callback. `OAuthClient.close()` removes that created client.
 
 - Avoid creating the same client in both realm setup and OAuth injection. When an imported fixture collides with the injected client, first decide whether the scenario requires that existing identity or an independent client.
-- `ref` suffixes the configured client ID; `realmRef` and `webDriverRef` select the realm and browser dependencies. A new reference must not silently change the client identity, audience, roles, or session relationships exercised by the test.
+- `ref` names this injection so the framework distinguishes it from others of the same type. It also suffixes the configured client ID. Each `@InjectOAuthClient` without a `ref` shares the default slot; two helpers that need independent browser sessions each require a distinct `ref`. `realmRef` and `webDriverRef` select the realm and browser dependencies by matching the `ref` on the corresponding `@InjectRealm` or `@InjectWebDriver`. A new reference must not silently change the client identity, audience, roles, or session relationships exercised by the test.
 - Use `@InjectOAuthClient(config = ...)` with a `ClientConfig` for configured OAuth clients. Custom client IDs are supported here: the supplier reads the configured ID and wires the callback afterwards. A custom config replaces `DefaultOAuthClientConfiguration`; preserve required defaults explicitly or extend that configuration where appropriate.
 - Check the actual default configuration before changing a grant or secret. At this revision it enables direct grants and uses `test-secret`; historical `test-app` assumptions differ.
 - Use `oauth.clientResource()` for the client created by this injection. Calling `oauth.client(...)` changes the request configuration; it does not retarget the stored admin resource. Resolve another client's admin resource explicitly when switching clients.
 
-For multiple browser sessions, verify the OAuth helper and injected pages bind to the intended browser and realm. Retain intentional cross-client or cross-realm operations.
+For multiple browser sessions, give each browser and its OAuth helper a distinct `ref` and wire them with `webDriverRef`. See the injection example in [UI migration — Bind each session deliberately](ui-migration.md#bind-each-session-deliberately). Verify the OAuth helper and injected pages bind to the intended browser and realm. Retain intentional cross-client or cross-realm operations.
 
 Evidence: `test-framework/oauth/src/main/java/org/keycloak/testframework/oauth/{OAuthClientSupplier,OAuthClient,DefaultOAuthClientConfiguration}.java` and `annotations/InjectOAuthClient.java`. Search nearby migrated tests for the matching `config`, `realmRef`, or `webDriverRef` pattern.
 
@@ -44,13 +44,21 @@ Polling consumes events. Retain a polled value when subsequent assertions need t
 
 ### Absence is an assertion
 
-`poll()` returns the oldest unprocessed event in the current window or null when none is fetched. For an already completed operation whose expected window has no events:
+`poll()` returns the oldest unprocessed event in the current window or null when none is fetched. An absence assertion is only meaningful when the relevant event type is enabled on the realm before the request is sent. If the event type is disabled, the server never emits it and `poll()` returns null regardless of server behavior — the assertion proves nothing.
+
+In `tests/base/src/test/java/org/keycloak/tests/oidc/OIDCAdvancedRequestParamsTest.java`, method `promptNoneNotLogged`, the test enables `LOGIN_ERROR` on the managed realm before sending the prompt=none request. Only then does the assertion that follows confirm the error event was not emitted:
 
 ```java
+// enable LOGIN_ERROR so the absence assertion is meaningful
+managedRealm.updateWithCleanup(r -> r.enabledEventTypes(List.of(EventType.LOGIN_ERROR.name())));
+
+// send prompt=none request ...
+
+// LOGIN_ERROR was not emitted
 Assertions.assertNull(events.poll());
 ```
 
-This pattern appears in `tests/base/src/test/java/org/keycloak/tests/oidc/OIDCAdvancedRequestParamsTest.java`, method `promptNoneNotLogged`. It checks the current window, not all future asynchronous events. Preserve the original waiting/completion conditions when delayed events are possible; a single immediate null result cannot replace a timed absence check.
+When migrating a similar pattern, verify that all event types the test intends to observe or assert absent are enabled on the realm before the triggering request. It checks the current window, not all future asynchronous events. Preserve the original waiting/completion conditions when delayed events are possible; a single immediate null result cannot replace a timed absence check.
 
 Never replace a negative assertion with `skip()`, `skipAll()`, `clear()`, or omitting the poll. Those operations discard or hide evidence. `skipAll()` advances the window; `clear()` deletes local and server events. Changing time offset also affects polling. Check these boundaries when a migrated assertion unexpectedly sees no event.
 

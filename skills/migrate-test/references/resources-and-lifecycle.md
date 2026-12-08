@@ -41,7 +41,25 @@ Configuration-only setup can move into typed configs, but per-method setup is no
 
 `Registry.afterEach()` destroys method-scoped resources, then destroys dirty managed resources or runs their cleanup tasks. `getCreatedRepresentation()` is creation-time data; use `admin().toRepresentation()` when asserting current server state. Realm restoration does not establish browser-cookie, session, or external-resource cleanup. Diagnose state leaks before adding blanket cookie resets or realm recreation.
 
-Evidence: `test-framework/core/src/main/java/org/keycloak/testframework/annotations/InjectRealm.java`; `test-framework/core/src/main/java/org/keycloak/testframework/injection/{Registry,ManagedTestResource}.java`; `ManagedRealm` and `RealmSupplier` above.
+For a shared provider whose HTTP endpoint stays registered between tests, `reset()` must clear stored state **and** restore mutable configuration changed during the test. Assert both. From `OIDCClientApplicationProviderTest.testReset` (`test-framework/tests/src/test/java/org/keycloak/testframework/tests/`): serve a request, change the signing key, reset — the endpoint must return 404 and the next request must be signed with the original key:
+
+```java
+String initialKeyId = jwksProvider.getJwks().getKeys()[0].getKeyId();
+provider.setRequest(Map.of("state", "before-reset"));
+jwksProvider.generateKeys(Algorithm.ES256);
+provider.reset();
+Assertions.assertNull(provider.getOidcRequest());                          // stored request cleared
+httpClient.execute(new HttpGet(provider.getUri()), r -> {
+    Assertions.assertEquals(404, r.getStatusLine().getStatusCode());       // endpoint returns 404
+    return null;
+});
+provider.setRequest(Map.of("state", "after-reset"));
+JWSInput req = new JWSInput(provider.getOidcRequest());
+Assertions.assertEquals(initialKeyId, req.getHeader().getKeyId());        // original key restored
+Assertions.assertTrue(RSAProvider.verify(req, JWKParser.create(jwksProvider.getJwks().getKeys()[0]).toPublicKey()));
+```
+
+Evidence: `test-framework/core/src/main/java/org/keycloak/testframework/annotations/InjectRealm.java`; `test-framework/core/src/main/java/org/keycloak/testframework/injection/{Registry,ManagedTestResource}.java`; `ManagedRealm` and `RealmSupplier` above; `test-framework/tests/src/test/java/org/keycloak/testframework/tests/OIDCClientApplicationProviderTest.java`.
 
 ## Preserve the actor behind admin operations
 

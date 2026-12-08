@@ -33,6 +33,29 @@ Search the framework, `tests/utils`, and `tests/utils-shared` by called method a
 
 Inline a small, test-specific operation when no reusable equivalent is needed. For substantial support code, choose `tests/utils` for new-framework utilities or `tests/utils-shared` when legacy consumers still need it. Preserve existing consumers and keep shared utilities free of new-only dependencies. If moving or modifying the shared helper changes other tests' behavior, stop for the broader scope decision required by the entrypoint.
 
+### Extract a reusable test endpoint when multiple tests need the same capability
+
+When a legacy test embeds an HTTP endpoint that other tests could use, extract it as an injectable provider rather than copying the endpoint into each migrated test. The pattern in the framework:
+
+- `CimdProvider` (`@InjectCimdProvider`) serves a client-metadata document endpoint used by CIMD policy tests. It is registered once and injected into any test that needs it.
+- `OIDCClientApplicationProvider` (`@InjectOIDCClientApplicationProvider`) serves a request-object endpoint. It was introduced in [#54718](https://github.com/keycloak/keycloak/pull/54718) when the legacy embedded endpoint was needed by multiple tests.
+
+Both follow the same structure: a supplier registers the HTTP context on the shared embedded server, the provider manages per-test state, and `close()` removes the context. `CimdProvider` is the existing reference implementation; use it as the pattern when writing a new one.
+
+```java
+// Inject when multiple tests share the same endpoint capability
+@InjectOIDCClientApplicationProvider(config = OidcClientConfig.class)
+OIDCClientApplicationProvider provider;
+
+// Or for client-metadata document scenarios
+@InjectCimdProvider(config = CimdClientConfig.class, lifecycle = LifeCycle.METHOD)
+CimdProvider cimd;
+```
+
+Recommend extraction when: more than one migrated test invokes the same embedded endpoint; the endpoint carries non-trivial state or configuration; or the capability is likely to be reused by future tests in the same area.
+
+Evidence: `test-framework/oauth/src/main/java/org/keycloak/testframework/oauth/{CimdProvider,CimdProviderSupplier,OIDCClientApplicationProvider,OIDCClientApplicationProviderSupplier}.java`; `tests/base/src/test/java/org/keycloak/tests/client/policies/ClientIdMetadataDocumentTest.java`; `test-framework/tests/src/test/java/org/keycloak/testframework/tests/OIDCClientApplicationProviderTest.java`.
+
 Evidence: `tests/docs/README.md`; `test-framework/core/src/main/java/org/keycloak/testframework/http/{SimpleHttpSupplier,HttpClientSupplier}.java`.
 
 ## Complete provider packaging

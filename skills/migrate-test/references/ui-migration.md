@@ -8,7 +8,23 @@ First check inherited resources and supplier dependencies. At the checked revisi
 
 `@InjectWebDriver` supplies `ManagedWebDriver`; its `driver()` method exposes Selenium when the managed helpers are insufficient. At this revision its default lifecycle is GLOBAL. Distinct `ref` values create distinct managed browser resources; tabs within one browser are not a replacement for independent cookie sessions.
 
-For independently required browser sessions, bind OAuth helpers and pages to the intended `webDriverRef`.
+For independently required browser sessions, give each `@InjectWebDriver` a distinct `ref` and pass that `ref` as `webDriverRef` on the matching `@InjectOAuthClient` and `@InjectPage`. Two `@InjectOAuthClient` fields without a `ref` share the same slot and the same browser; each helper that needs an independent session requires its own `ref`. From `tests/base/src/test/java/org/keycloak/tests/forms/SSOTest.java`:
+
+```java
+@InjectWebDriver(lifecycle = LifeCycle.METHOD)
+ManagedWebDriver driver;
+
+@InjectWebDriver(ref = "driver2", lifecycle = LifeCycle.METHOD)
+ManagedWebDriver driver2;
+
+@InjectOAuthClient
+OAuthClient oauth;                          // bound to default driver
+
+@InjectOAuthClient(ref = "oauth2", webDriverRef = "driver2")
+OAuthClient oauth2;                         // bound to driver2
+```
+
+`ref = "oauth2"` distinguishes this helper from `oauth`; `webDriverRef = "driver2"` wires it to the second browser. Requests and callbacks through `oauth2` are isolated to `driver2`'s session.
 
 Use a distinct page `ref` when injecting the same page type more than once; setting only `webDriverRef` is insufficient to distinguish every request because `PageSupplier.compatible()` compares page references. Confirm realm binding and client identity using [OAuth and events](oauth-and-events.md).
 
