@@ -46,15 +46,7 @@ Polling consumes events. Retain a polled value when subsequent assertions need t
 
 `poll()` returns the oldest unprocessed event in the current window or null when none is fetched. An absence assertion is only meaningful when the relevant event type is enabled on the realm before the request is sent. If the event type is disabled, the server never emits it and `poll()` returns null regardless of server behavior — the assertion proves nothing.
 
-In `tests/base/src/test/java/org/keycloak/tests/oidc/OIDCAdvancedRequestParamsTest.java`, method `promptNoneNotLogged`, the test enables `LOGIN_ERROR` on the managed realm before sending the prompt=none request. Only then does the assertion that follows confirm the error event was not emitted:
-
 ```java
-// enable LOGIN_ERROR so the absence assertion is meaningful
-managedRealm.updateWithCleanup(r -> r.enabledEventTypes(List.of(EventType.LOGIN_ERROR.name())));
-
-// send prompt=none request ...
-
-// LOGIN_ERROR was not emitted
 Assertions.assertNull(events.poll());
 ```
 
