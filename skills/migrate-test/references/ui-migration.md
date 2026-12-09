@@ -8,7 +8,7 @@ First check inherited resources and supplier dependencies. At the checked revisi
 
 `@InjectWebDriver` supplies `ManagedWebDriver`; its `driver()` method exposes Selenium when the managed helpers are insufficient. At this revision its default lifecycle is GLOBAL. Distinct `ref` values create distinct managed browser resources; tabs within one browser are not a replacement for independent cookie sessions.
 
-For independently required browser sessions, give each `@InjectWebDriver` a distinct `ref` and pass that `ref` as `webDriverRef` on the matching `@InjectOAuthClient` and `@InjectPage`. Two `@InjectOAuthClient` fields without a `ref` share the same slot and the same browser; each helper that needs an independent session requires its own `ref`. From `tests/base/src/test/java/org/keycloak/tests/forms/SSOTest.java`:
+For independently required browser sessions, give each `@InjectWebDriver` a distinct `ref` and pass that `ref` as `webDriverRef` on the matching `@InjectOAuthClient` and `@InjectPage`. Independent `@InjectOAuthClient` helpers require distinct `ref` values and a `webDriverRef` matching their intended browser. Setting only `webDriverRef` does not distinguish the OAuth helpers. One helper may use the default reference. From `tests/base/src/test/java/org/keycloak/tests/forms/SSOTest.java`:
 
 ```java
 @InjectWebDriver(lifecycle = LifeCycle.METHOD)
