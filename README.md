@@ -138,7 +138,7 @@ Triage and `review-pr` produce drafts. `diagnose-ci` investigates by default and
 
 - [Installation and manual downloads](docs/installation.md)
 - [More examples and review modes](docs/usage.md)
-- [Release notes for 0.5.3](docs/releases/0.5.3.md)
+- [Release notes for 0.5.4](docs/releases/0.5.4.md)
 - [Agent guidance for contributors](AGENTS.md)
 - [Contributing, validation, and releases](CONTRIBUTING.md)
 
